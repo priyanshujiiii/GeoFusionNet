@@ -1,0 +1,70 @@
+# GeoFusionNet default configuration
+
+paths:
+  segy_path: /home/simlab_gpu_3/Priyanshu/data/fault/F3_Demo_2023/Rawdata/Seismic_data.sgy
+  velocity_functions_path: /home/simlab_gpu_3/Priyanshu/data/fault/F3_Demo_2023/Rawdata/Velocity_functions.txt
+  las_dir: /home/simlab_gpu_3/Priyanshu/data/fault/F3_Demo_2023/Rawdata/Well_data/All_wells_RawData/Lasfiles
+  checkshot_dir: /home/simlab_gpu_3/Priyanshu/data/fault/F3_Demo_2023/Rawdata/Well_data/All_wells_RawData/Checkshot
+  tops_dir: /home/simlab_gpu_3/Priyanshu/data/fault/F3_Demo_2023/Rawdata/Well_data/All_wells_RawData/Tops
+  wells:
+    F02-1: F02-1_logs.las
+    F03-2: F03-2_logs.las
+    F03-4: F03-4_logs.las
+    F06-1: F06-1_logs.las
+  output_dir: outputs
+
+seismic:
+  spatial_radius: 2          # neighborhood is (2*radius+1) x (2*radius+1) traces = 5x5
+  patch_half_time: 4          # each token's seismic patch spans (2*patch_half_time+1) time samples = 9 samples (~36ms)
+
+time_depth:
+  replacement_velocity: 1500.0   # m/s, used as anchor from surface (z=0) to first log sample
+  water_velocity: 1500.0
+
+lithology:
+  # No Litholog curve exists in these LAS files (see README). GR-cutoff sand/shale
+  # proxy: GR < gr_cutoff_api -> sand/reservoir, else shale. 75 API is the standard
+  # rule-of-thumb cutoff used when no discrete lithology log is available.
+  gr_cutoff_api: 75.0
+
+curves:
+  input_curves: [RHOB, DT, GR, AI, AI_REL, PHIE]
+  always_visible: [GR, PHIE]
+  maskable: [RHOB, DT, AI, AI_REL]
+  targets: [Vp, RHOB, AI]           # Vp derived from DT; DT reported back as 1e6/Vp
+
+windowing:
+  chunk_length: 64
+  stride: 16
+  min_chunk_length: 16              # allow a shorter final chunk if well interval doesn't divide evenly
+
+masking:
+  mask_prob_min: 0.5
+  mask_prob_max: 0.8
+  seed: 13
+
+model:
+  d_model: 128
+  n_heads: 4
+  ff_dim: 256
+  dropout: 0.1
+  seismic_layers: 3
+  well_layers: 3
+  fusion_layers: 2
+  zone_embed_dim: 16   # stratigraphic zone (well tops) embedding, fused into the well-log encoder input
+
+loss:
+  w_vp: 1.0
+  w_rho: 1.0
+  w_ai: 1.0
+  lambda_physics: 0.5
+
+training:
+  epochs: 60
+  batch_size: 8
+  lr: 0.0003
+  weight_decay: 0.00001
+  grad_clip: 1.0
+  seed: 42
+  device: cuda
+  dry_run_epochs: 2

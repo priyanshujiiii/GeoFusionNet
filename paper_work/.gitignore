@@ -1,0 +1,6 @@
+outputs/
+__pycache__/
+*.pyc
+*.pt
+*.pth
+.ipynb_checkpoints/

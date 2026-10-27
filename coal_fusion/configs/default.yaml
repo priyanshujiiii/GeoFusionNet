@@ -1,0 +1,61 @@
+# Coal-quality GeoFusion configuration (methodology steps 1-7)
+
+data:
+  synthetic: true              # true -> generate synthetic wells/seismic for smoke tests
+  wells_dir: /path/to/BHOOMATHON_data/Wells      # one file per well: <name>.csv / .xlsx
+  checkshot_dir: /path/to/BHOOMATHON_data/Checkshot   # <name>.txt|csv: depth_m, twt_ms
+  well_heads: /path/to/BHOOMATHON_data/well_heads.csv # name, inline, xline (or x, y)
+  segy_paths:                  # each cube = one input channel to the seismic encoder
+    - /path/to/BHOOMATHON_data/Seismic/PSTM/Final_PSTMStack_TD_39.sgy
+  depth_col: depth
+  log_curves: [caliper, density, natural_gamma, resistivity, p_velocity, s_velocity]
+  # Lab targets; NaN where no core sample. Never fed as inputs (ash/moisture were
+  # inputs in Task_1/multi_model.ipynb, which leaks the GCV target).
+  targets: [gcv, ash, moisture, vm, fc]
+  derive_gcv: true             # fill gcv from ash/moisture if missing (Task_1 formula)
+  derive_fc: true              # fc = 100 - ash - moisture - vm if missing
+
+preprocess:
+  despike_window: 11           # samples, rolling median
+  despike_nmad: 4.0            # clip beyond n * MAD
+  depth_step: 0.1              # m, uniform resample
+  dt_ms: 1.0                   # time grid for windows (seismic resampled to this)
+  spatial_radius: 1            # (2r+1)^2 traces around borehole per cube
+
+windowing:
+  length: 128
+  stride: 32
+  split:                       # well names; ignored when leave-one-well-out
+    train: []
+    val: []
+    test: []
+
+welltie:
+  wavelet_freq: 40.0           # Hz, Ricker
+  pretrain_epochs: 10
+
+model:
+  d_model: 64
+  lstm_hidden: 32
+  n_heads: 4
+  dropout: 0.2
+  fusion: gated                # gated | concat | logs_only | seismic_only (ablations)
+
+loss:
+  huber_delta: 1.0
+  weights: [1.0, 1.0, 1.0, 1.0, 1.0]
+
+training:
+  epochs: 80
+  batch_size: 16
+  lr: 0.001
+  weight_decay: 0.0001
+  patience: 15
+  seed: 42
+  device: cuda
+  mc_samples: 50
+
+cokriging:
+  grid_step: 4                 # traces
+  range: 40.0                  # variogram range, traces
+  nugget: 0.05
